@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  CutOut loads ONNX Runtime with `dlopen` (ort's `load-dynamic`), so the dylib
+  is not part of the bundle's own code signature. Under the hardened runtime
+  that trips library validation, which is why this entitlement exists.
+
+  allow-unsigned-executable-memory is required by ONNX Runtime's CPU kernels on
+  Apple silicon (they JIT the MLAS kernels at load).
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.disable-library-validation</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+</dict>
+</plist>

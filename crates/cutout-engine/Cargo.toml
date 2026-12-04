@@ -1,0 +1,31 @@
+[package]
+name = "cutout-engine"
+version = "1.3.0"
+edition = "2021"
+description = "Rust ONNX engine for cutout (withoutBG routed pipeline port)"
+license = "MIT"
+
+[dependencies]
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-31"] }
+image = { version = "0.25", default-features = false, features = [
+    "png",
+    "jpeg",
+    "webp",
+    "tiff",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+anyhow = "1"
+
+[[bin]]
+name = "cutout-ort"
+path = "src/bin/cutout-ort.rs"
+
+[[bin]]
+name = "cutout-compare"
+path = "src/bin/cutout-compare.rs"
+
+[[bin]]
+name = "cutout-render"
+path = "src/bin/cutout-render.rs"

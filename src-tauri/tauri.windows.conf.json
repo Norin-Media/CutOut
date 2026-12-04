@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "nsis",
+      "msi"
+    ],
+    "resources": [
+      "resources/onnxruntime.dll",
+      "resources/onnxruntime_providers_shared.dll",
+      "notices/"
+    ]
+  }
+}

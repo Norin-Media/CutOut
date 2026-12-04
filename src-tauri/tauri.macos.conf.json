@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "resources": [
+      "resources/libonnxruntime.dylib",
+      "notices/"
+    ],
+    "category": "GraphicsAndDesign",
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "entitlements": "entitlements.macos.plist",
+      "signingIdentity": "-",
+      "dmg": {
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        }
+      }
+    }
+  }
+}
