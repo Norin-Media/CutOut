@@ -1,9 +1,7 @@
 // File output — the shell side of "Download" and "Output to folder".
 //
-// A plain `<a download>` click is not a reliable way to write a file from a Tauri
-// webview, and it never lets the user choose where the file goes. Both paths
-// therefore go through the native Save dialog (dialog plugin) and a Rust write
-// command, which also means the filename is picked before anything is encoded.
+// The native dialog chooses a path before the export starts. Folder exports
+// go directly to the Rust writer.
 
 import { invoke } from '@tauri-apps/api/core'
 import { open, save } from '@tauri-apps/plugin-dialog'
@@ -22,15 +20,16 @@ function blobToBase64(blob: Blob): Promise<string> {
   })
 }
 
-/** Ask where to save, then write. Returns the chosen path, or null if cancelled. */
-export async function saveAs(blob: Blob, suggestedName: string, title: string): Promise<string | null> {
+export function chooseSavePath(suggestedName: string, title: string): Promise<string | null> {
   const extension = suggestedName.split('.').pop() ?? 'png'
-  const path = await save({
+  return save({
     title,
     defaultPath: suggestedName,
     filters: [{ name: extension.toUpperCase(), extensions: [extension] }],
   })
-  if (!path) return null
+}
+
+export async function writeFile(path: string, blob: Blob): Promise<string> {
   return invoke<string>('save_file', {
     path,
     dataBase64: await blobToBase64(blob),

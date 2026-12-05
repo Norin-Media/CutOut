@@ -18,7 +18,7 @@ import {
   type ModelProgress,
   type RenderOptions,
 } from './lib/engine'
-import { pickFolder, saveAs, saveInto } from './lib/files'
+import { chooseSavePath, pickFolder, saveInto, writeFile } from './lib/files'
 import { alphaToMask, buildPsd, parseHexColour, solidLayer, toImageData, type PsdLayer } from './lib/psd'
 
 type FileStatus = 'pending' | 'processing' | 'done' | 'error'
@@ -36,6 +36,7 @@ interface QueueItem {
   height?: number
   /** Where the file was written, when it went to the output folder. */
   savedPath?: string
+  saving?: boolean
   error?: string
   outputError?: 'saveError' | 'noResult'
 }
@@ -293,26 +294,27 @@ async function chooseOutputFolder() {
 
 /** Render one item at the selected output size and write it where it belongs. */
 async function writeItem(item: QueueItem): Promise<string | null> {
+  if (!item.cutout || item.saving) return null
   const base = item.name.replace(/\.[^.]+$/, '')
-  if (!item.cutout) return null
-  let blob: Blob
-  let name: string
-  if (psd.value) {
-    const bytes = await buildPsdFor(item)
-    blob = new Blob([bytes as BlobPart], { type: 'image/vnd.adobe.photoshop' })
-    name = `${base}.psd`
-  } else {
-    blob = await renderImage(item.cutout, renderOptions(undefined, targetSize(item)))
-    name = `${base}.png`
-  }
-  if (outputToFolder.value && outputFolder.value) {
-    const saved = await saveInto(outputFolder.value, name, blob)
+  const layered = psd.value
+  const name = `${base}.${layered ? 'psd' : 'png'}`
+  const folder = outputToFolder.value ? outputFolder.value : ''
+  const options = renderOptions(undefined, layered ? undefined : targetSize(item))
+  const labels = t.value
+  item.saving = true
+  try {
+    const path = folder ? null : await chooseSavePath(name, labels.saveAs)
+    if (!folder && !path) return null
+    const blob = layered
+      ? new Blob([await buildPsdFor(item, options, labels) as BlobPart], { type: 'image/vnd.adobe.photoshop' })
+      : await renderImage(item.cutout, options)
+    const saved = path ? await writeFile(path, blob) : await saveInto(folder, name, blob)
     item.savedPath = saved
+    item.outputError = undefined
     return saved
+  } finally {
+    item.saving = false
   }
-  const saved = await saveAs(blob, name, t.value.saveAs)
-  if (saved) item.savedPath = saved
-  return saved
 }
 
 /**
@@ -320,23 +322,23 @@ async function writeItem(item: QueueItem): Promise<string | null> {
  * and the original photo masked by the cutout alpha so the mask stays editable
  * in Photoshop.
  */
-async function buildPsdFor(item: QueueItem): Promise<Uint8Array> {
+async function buildPsdFor(item: QueueItem, options: RenderOptions, labels: typeof messages.en): Promise<Uint8Array> {
   const cutout = item.cutout!
   const cutoutImage = await toImageData(cutout)
   const { width, height } = cutoutImage
   const layers: PsdLayer[] = []
 
-  if (bgMode.value === 'color') {
+  if (options.background === 'color' && options.color) {
     layers.push({
-      name: t.value.background,
-      imageData: solidLayer(width, height, parseHexColour(bgColor.value)),
+      name: labels.background,
+      imageData: solidLayer(width, height, parseHexColour(options.color)),
     })
   }
 
-  if (shadow.value !== 'off') {
-    const shadowPng = await renderShadow(cutout, shadow.value, shadowOpacity.value / 100)
+  if (options.shadow !== 'off') {
+    const shadowPng = await renderShadow(cutout, options.shadow, options.shadowOpacity)
     if (shadowPng) {
-      layers.push({ name: t.value.shadow, imageData: await toImageData(shadowPng) })
+      layers.push({ name: labels.shadow, imageData: await toImageData(shadowPng) })
     }
   }
 
@@ -349,9 +351,9 @@ async function buildPsdFor(item: QueueItem): Promise<Uint8Array> {
   } catch {
     // fall back to the cutout pixels
   }
-  layers.push({ name: t.value.subject, imageData: subject, mask: alphaToMask(cutoutImage) })
+  layers.push({ name: labels.subject, imageData: subject, mask: alphaToMask(cutoutImage) })
 
-  const composite = await toImageData(await renderImage(cutout, renderOptions()))
+  const composite = await toImageData(await renderImage(cutout, options))
   return buildPsd({ width, height, composite, layers })
 }
 
@@ -519,9 +521,11 @@ const modelActive = computed(() => {
                   <button
                     class="rounded border border-slate-300 bg-white px-3 py-1 text-xs text-slate-600 hover:bg-slate-50"
                     data-testid="download-button"
+                    :disabled="item.saving"
+                    :aria-busy="!!item.saving"
                     @click.stop="download(item)"
                   >
-                    {{ t.download }}
+                    {{ item.saving ? t.saving : t.download }}
                   </button>
                   <span
                     v-if="item.savedPath"

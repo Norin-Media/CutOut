@@ -1,6 +1,6 @@
 [package]
 name = "cutout-engine"
-version = "1.3.0"
+version = "1.3.1"
 edition = "2021"
 description = "Rust ONNX engine for cutout (withoutBG routed pipeline port)"
 license = "MIT"

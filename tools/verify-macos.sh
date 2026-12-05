@@ -59,5 +59,11 @@ for _ in 0..<30 {
 fatalError("CutOut did not open a visible window")
 SWIFT
 
+# Release the webview before loading the ONNX graphs in the test process.
+kill "$pid"
+wait "$pid" || true
+pid=''
+export CUTOUT_ORT_THREADS=1
+
 cargo test --locked --release -p cutout-engine --lib --test ort_locator
 CUTOUT_ORT_DLL="$runtime" cargo test --locked --release -p cutout-engine --test inference -- --nocapture

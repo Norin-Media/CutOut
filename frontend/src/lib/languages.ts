@@ -11,6 +11,7 @@ export function readLanguage(value: unknown): Language {
 }
 
 const en = {
+  saving: 'Saving…',
   language: 'Language', windowTitle: 'CutOut by webbproffs.se',
   drop: 'Drop images or browse', file: 'File', files: 'files', oneFile: 'file', output: 'Output',
   transparent: 'Transparent', colored: 'Colored', colorPicker: 'Background colour',
@@ -31,6 +32,7 @@ const en = {
 }
 
 const sv: typeof en = {
+  saving: 'Sparar…',
   language: 'Språk', windowTitle: 'CutOut från webbproffs.se',
   drop: 'Släpp bilder här eller välj filer', file: 'Fil', files: 'filer', oneFile: 'fil', output: 'Resultat',
   transparent: 'Transparent', colored: 'Färgad', colorPicker: 'Bakgrundsfärg',
@@ -51,6 +53,7 @@ const sv: typeof en = {
 }
 
 const de: typeof en = {
+  saving: 'Wird gespeichert…',
   language: 'Sprache', windowTitle: 'CutOut von webbproffs.se',
   drop: 'Bilder hier ablegen oder Dateien auswählen', file: 'Datei', files: 'Dateien', oneFile: 'Datei', output: 'Ausgabe',
   transparent: 'Transparent', colored: 'Farbig', colorPicker: 'Hintergrundfarbe',

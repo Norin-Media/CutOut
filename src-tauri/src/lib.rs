@@ -119,17 +119,29 @@ fn warmup(state: State<'_, AppState>) -> Health {
     health_of(&state)
 }
 
-#[tauri::command]
-fn remove_background(
-    request: tauri::ipc::Request<'_>,
-    state: State<'_, AppState>,
+// Native dialogs use the window thread. Keep rendering and batch inference
+// on blocking workers so a pending image cannot delay the next dialog.
+async fn image_job(
+    work: impl FnOnce() -> Result<tauri::ipc::Response, String> + Send + 'static,
 ) -> Result<tauri::ipc::Response, String> {
-    let data: &[u8] = match request.body() {
-        tauri::ipc::InvokeBody::Raw(bytes) => bytes.as_slice(),
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn remove_background(
+    request: tauri::ipc::Request<'_>,
+    app: tauri::AppHandle,
+) -> Result<tauri::ipc::Response, String> {
+    let data = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
         _ => return Err("remove_background expects raw image bytes".to_string()),
     };
+    image_job(move || process_image(&app.state::<AppState>(), &data)).await
+}
+
+fn process_image(state: &AppState, data: &[u8]) -> Result<tauri::ipc::Response, String> {
     let _job = state.jobs.lock().map_err(|_| "engine lock poisoned")?;
-    ensure_engine(&state);
+    ensure_engine(state);
     let guard = state.engine.lock().map_err(|_| "engine lock poisoned")?;
     let engine = guard.as_ref().ok_or_else(|| {
         state
@@ -146,21 +158,20 @@ fn remove_background(
 }
 
 /// Compose a cutout onto a background/shadow preset. The cutout travels as
-/// base64 because a raw IPC body cannot carry the options object alongside it;
-/// previews are downscaled in the UI first, exports send the full PNG once.
+/// base64 alongside the render options.
 #[tauri::command]
-fn render_image(png_base64: String, options: RenderOptions) -> Result<tauri::ipc::Response, String> {
-    let bytes = BASE64
-        .decode(png_base64.as_bytes())
-        .map_err(|e| format!("invalid image payload: {e}"))?;
-    let png = render_png(&bytes, &options).map_err(|e| format!("{e:#}"))?;
-    Ok(tauri::ipc::Response::new(png))
+async fn render_image(png_base64: String, options: RenderOptions) -> Result<tauri::ipc::Response, String> {
+    image_job(move || {
+        let bytes = BASE64.decode(png_base64).map_err(|e| format!("invalid image payload: {e}"))?;
+        let png = render_png(&bytes, &options).map_err(|e| format!("{e:#}"))?;
+        Ok(tauri::ipc::Response::new(png))
+    }).await
 }
 
 /// Shadow-only layer for the PSD export: black pixels whose alpha is the cast
 /// shadow at source resolution. An empty reply means "shadow is off".
 #[tauri::command]
-fn render_shadow(
+async fn render_shadow(
     png_base64: String,
     shadow: String,
     shadow_opacity: f32,
@@ -173,11 +184,11 @@ fn render_shadow(
         "drop" => cutout_engine::ShadowMode::Drop,
         other => return Err(format!("unknown shadow mode {other}")),
     };
-    let bytes = BASE64
-        .decode(png_base64.as_bytes())
-        .map_err(|e| format!("invalid image payload: {e}"))?;
-    let png = render_shadow_png(&bytes, mode, shadow_opacity).map_err(|e| format!("{e:#}"))?;
-    Ok(tauri::ipc::Response::new(png.unwrap_or_default()))
+    image_job(move || {
+        let bytes = BASE64.decode(png_base64).map_err(|e| format!("invalid image payload: {e}"))?;
+        let png = render_shadow_png(&bytes, mode, shadow_opacity).map_err(|e| format!("{e:#}"))?;
+        Ok(tauri::ipc::Response::new(png.unwrap_or_default()))
+    }).await
 }
 
 /// First-run model download. Returns immediately; progress arrives as
