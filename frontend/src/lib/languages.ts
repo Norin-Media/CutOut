@@ -12,7 +12,7 @@ export function readLanguage(value: unknown): Language {
 
 const en = {
   saving: 'Saving…',
-  language: 'Language', windowTitle: 'CutOut by webbproffs.se',
+  language: 'Language', windowTitle: 'CutOut by Norin Media',
   drop: 'Drop images or browse', file: 'File', files: 'files', oneFile: 'file', output: 'Output',
   transparent: 'Transparent', colored: 'Colored', colorPicker: 'Background colour',
   shadow: 'Shadow', off: 'Off', dropShadow: 'Drop shadow', depth: 'Depth', under: 'Under', opacity: 'Opacity',
@@ -33,7 +33,7 @@ const en = {
 
 const sv: typeof en = {
   saving: 'Sparar…',
-  language: 'Språk', windowTitle: 'CutOut från webbproffs.se',
+  language: 'Språk', windowTitle: 'CutOut från Norin Media',
   drop: 'Släpp bilder här eller välj filer', file: 'Fil', files: 'filer', oneFile: 'fil', output: 'Resultat',
   transparent: 'Transparent', colored: 'Färgad', colorPicker: 'Bakgrundsfärg',
   shadow: 'Skugga', off: 'Av', dropShadow: 'Slagskugga', depth: 'Djup', under: 'Under motivet', opacity: 'Opacitet',
@@ -54,7 +54,7 @@ const sv: typeof en = {
 
 const de: typeof en = {
   saving: 'Wird gespeichert…',
-  language: 'Sprache', windowTitle: 'CutOut von webbproffs.se',
+  language: 'Sprache', windowTitle: 'CutOut von Norin Media',
   drop: 'Bilder hier ablegen oder Dateien auswählen', file: 'Datei', files: 'Dateien', oneFile: 'Datei', output: 'Ausgabe',
   transparent: 'Transparent', colored: 'Farbig', colorPicker: 'Hintergrundfarbe',
   shadow: 'Schatten', off: 'Aus', dropShadow: 'Schlagschatten', depth: 'Tiefe', under: 'Unter dem Motiv', opacity: 'Deckkraft',

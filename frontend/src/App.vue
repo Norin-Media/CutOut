@@ -6,7 +6,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { getVersion } from '@tauri-apps/api/app'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import logo from './assets/webbproffs2026.svg'
+import InfoPanel from './InfoPanel.vue'
 import {
   cancelModelDownload,
   downloadModel,
@@ -108,7 +108,6 @@ const outputToFolder = ref(loadSettings().outputToFolder === true)
 const outputFolder = ref(
   typeof loadSettings().outputFolder === 'string' ? (loadSettings().outputFolder as string) : '',
 )
-const aboutOpen = ref(false)
 const version = ref('')
 const engineOnline = ref<boolean | null>(null)
 const engineError = ref<string | null>(null)
@@ -175,11 +174,6 @@ function onHeightInput(e: Event) {
   } else {
     customHeight.value = null
   }
-}
-
-function openSite() {
-  aboutOpen.value = false
-  void openUrl('https://webbproffs.se')
 }
 
 function addFiles(list: FileList | File[]) {
@@ -684,43 +678,7 @@ const modelActive = computed(() => {
           {{ t.start }}
         </button>
 
-        <div class="relative">
-          <button
-            class="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
-            :title="t.about"
-            data-testid="about-button"
-            @click="aboutOpen = !aboutOpen"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11.2v5" stroke-linecap="round" />
-              <circle cx="12" cy="7.7" r="1" fill="currentColor" stroke="none" />
-            </svg>
-          </button>
-
-          <div v-if="aboutOpen" class="fixed inset-0 z-10" @click="aboutOpen = false"></div>
-          <div
-            v-if="aboutOpen"
-            data-testid="about-panel"
-            class="absolute bottom-full right-0 z-20 mb-2 w-72 whitespace-normal rounded-lg border border-slate-200 bg-white p-4 text-sm shadow-xl"
-          >
-            <img :src="logo" alt="Webbproffs" class="h-7 w-auto" />
-            <p class="mt-3 font-semibold text-slate-800">
-              CutOut
-              <span v-if="version" class="ml-1 font-normal text-slate-400">v{{ version }}</span>
-            </p>
-            <p class="mt-1 text-xs leading-relaxed text-slate-500">
-              {{ t.description }}
-            </p>
-            <button
-              class="mt-3 text-xs font-medium text-sky-600 hover:underline"
-              data-testid="about-link"
-              @click="openSite"
-            >
-              webbproffs.se
-            </button>
-          </div>
-        </div>
+        <InfoPanel product="CutOut" :version="version" :label="t.about" :description="t.description" @visit="openUrl" />
       </div>
     </section>
 

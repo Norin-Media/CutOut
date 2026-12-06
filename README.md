@@ -1,6 +1,6 @@
 # CutOut
 
-CutOut removes image backgrounds on your computer. Drop in a photo or a batch, review the cutouts, then export a transparent image, add a background or shadow, or save a layered Photoshop document. Use the flag in the window to switch between English, Svenska and Deutsch.
+CutOut by [Norin Media](https://norin.media/) removes image backgrounds on your computer. Drop in a photo or a batch, review the cutouts, then export a transparent image, add a background or shadow, or save a layered Photoshop document. Use the flag in the window to switch between English, Svenska and Deutsch.
 
 **[Download CutOut for Windows, macOS or Linux](https://github.com/Norin-Media/CutOut/releases/latest)**
 
