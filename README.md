@@ -4,6 +4,8 @@ CutOut by [Norin Media](https://norin.media/) removes image backgrounds on your 
 
 **[Download CutOut for Windows, macOS or Linux](https://github.com/Norin-Media/CutOut/releases/latest)**
 
+![CutOut in English with the Norin Media About panel open](docs/screenshot.png)
+
 | Platform | Package |
 | --- | --- |
 | Windows x64 | Setup executable or MSI |
