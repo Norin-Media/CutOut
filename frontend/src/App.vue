@@ -121,7 +121,7 @@ let previewTimer: ReturnType<typeof setTimeout> | undefined
 
 const total = computed(() => files.value.length)
 const done = computed(() => files.value.filter((f) => f.status === 'done').length)
-const isProcessing = computed(() => files.value.some((f) => f.status === 'processing'))
+const isProcessing = ref(false)
 const bgLabel = computed(() => (bgMode.value === 'transparent' ? t.value.transparent : t.value.colored))
 
 /** Background + shadow (+ an explicit size) as the Rust renderer wants them. */
@@ -200,6 +200,13 @@ function clearList() {
   files.value = []
 }
 
+function removeItem(item: QueueItem) {
+  const index = files.value.indexOf(item)
+  if (index < 0) return
+  files.value.splice(index, 1)
+  if (item.resultUrl) URL.revokeObjectURL(item.resultUrl)
+}
+
 async function ensureEngine() {
   if (engineOnline.value === true) return
   const h = await health()
@@ -213,23 +220,34 @@ async function ensureEngine() {
 }
 
 async function start() {
-  if (files.value.length === 0) return
+  if (files.value.length === 0 || isProcessing.value) return
+  isProcessing.value = true
   try {
     await ensureEngine()
+    await processQueue()
   } catch (e) {
     alert(`${t.value.engineError}\n${errorDetail(e)}`)
-    return
+  } finally {
+    isProcessing.value = false
   }
-  for (const item of files.value.filter((f) => f.status === 'pending')) {
+}
+
+async function processQueue() {
+  const queuedIds = files.value.filter((f) => f.status === 'pending').map((f) => f.id)
+  for (const id of queuedIds) {
+    const item = files.value.find((f) => f.id === id)
+    if (!item) continue
     item.status = 'processing'
     try {
       item.cutout = await removeBackground(item.file)
+      if (!files.value.includes(item)) continue
       // Natural size drives the custom output size and the PSD layers.
       const bitmap = await createImageBitmap(item.cutout)
       item.width = bitmap.width
       item.height = bitmap.height
       bitmap.close()
       await applyPreview(item)
+      if (!files.value.includes(item)) continue
       item.status = 'done'
       if (outputToFolder.value && outputFolder.value) {
         try {
@@ -248,8 +266,9 @@ async function start() {
 
 /** Re-render one item's thumbnail with the current background/shadow. */
 async function applyPreview(item: QueueItem) {
-  if (!item.cutout) return
+  if (!item.cutout || !files.value.includes(item)) return
   const png = await renderImage(item.cutout, renderOptions(PREVIEW_EDGE))
+  if (!files.value.includes(item)) return
   if (item.resultUrl) URL.revokeObjectURL(item.resultUrl)
   item.resultUrl = URL.createObjectURL(png)
 }
@@ -496,6 +515,7 @@ const modelActive = computed(() => {
             <tr class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-400">
               <th class="px-4 py-2 font-medium">{{ t.file }}</th>
               <th class="px-4 py-2 font-medium">{{ t.output }}</th>
+              <th class="w-10"><span class="sr-only">{{ t.removeFromList }}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -532,6 +552,20 @@ const modelActive = computed(() => {
                     {{ t[item.outputError] }}
                   </span>
                 </div>
+              </td>
+              <td class="w-10 pr-2 text-right">
+                <button
+                  type="button"
+                  class="inline-flex h-8 w-8 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600"
+                  :title="t.removeFromList"
+                  :aria-label="t.removeFromList + ' · ' + item.name"
+                  data-testid="remove-item"
+                  @click.stop="removeItem(item)"
+                >
+                  <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                    <path d="m4 4 8 8m0-8-8 8" />
+                  </svg>
+                </button>
               </td>
             </tr>
           </tbody>

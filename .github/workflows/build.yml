@@ -89,6 +89,10 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:CUTOUT_ORT_DLL = $lib
           cargo test --locked --release -p cutout-engine --test inference
+      - name: Verify Windows uninstall registration and removal
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/verify-windows-uninstall.ps1
       - uses: actions/upload-artifact@v6
         with:
           name: CutOut-${{ matrix.package }}
