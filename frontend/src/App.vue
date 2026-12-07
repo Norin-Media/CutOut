@@ -371,11 +371,11 @@ async function buildPsdFor(item: QueueItem, options: RenderOptions, labels: type
 }
 
 /**
- * Render at the selected output size and hand the file to the browser.
+ * Save the result at the selected output size.
  * Rendering here (instead of reusing the thumbnail) is what makes late
  * background/shadow changes show up in the exported file.
  */
-async function download(item: QueueItem) {
+async function saveItem(item: QueueItem) {
   if (!item.cutout) {
     item.outputError = 'noResult'
     return
@@ -537,9 +537,9 @@ const modelActive = computed(() => {
                     data-testid="download-button"
                     :disabled="item.saving"
                     :aria-busy="!!item.saving"
-                    @click.stop="download(item)"
+                    @click.stop="saveItem(item)"
                   >
-                    {{ item.saving ? t.saving : t.download }}
+                    {{ item.saving ? t.saving : t.saveFile }}
                   </button>
                   <span
                     v-if="item.savedPath"

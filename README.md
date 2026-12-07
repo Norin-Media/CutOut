@@ -14,7 +14,7 @@ CutOut by [Norin Media](https://norin.media/) removes image backgrounds on your 
 
 ## First use and privacy
 
-Choose **Download** in the app to fetch the background-removal model from Hugging Face (about 1.5 GB). CutOut verifies downloaded files with SHA-256. After setup, image processing works offline. Photos and results stay on the device.
+Choose **Download model** in the app to fetch the background-removal model from Hugging Face (about 1.5 GB). CutOut verifies downloaded files with SHA-256. After setup, image processing works offline. Photos and results stay on the device. Choose **Save file** on a finished image to save it to your computer.
 
 CutOut uses ONNX Runtime and the [withoutBG open model](https://huggingface.co/withoutbg/withoutbg-openweights-onnx). Built with DINOv3. The distribution includes the model attribution and upstream notices.
 

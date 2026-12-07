@@ -1,4 +1,4 @@
-// File output — the shell side of "Download" and "Output to folder".
+// File output for "Save file" and "Output to folder".
 //
 // The native dialog chooses a path before the export starts. Folder exports
 // go directly to the Rust writer.
