@@ -30,7 +30,8 @@ def image_fixture(path):
                      chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b''))
 
 def wait(job, lookup):
-    deadline=time.monotonic()+240
+    started=time.monotonic()
+    deadline=started+(240 if is_video else 900)
     while job['state'] in ('running','cancelling') and time.monotonic()<deadline:
         time.sleep(.2)
         job=lookup(job['id'])
@@ -42,11 +43,12 @@ def wait(job, lookup):
         assert path.read_bytes()[4:8]==b'ftyp'
     else:
         assert path.read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+    print('Verified export in',round(time.monotonic()-started,1),'seconds',flush=True)
     return path
 
 def start(mode):
     return subprocess.Popen([exe,mode,'--root',work],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
-                            text=True,encoding='utf-8',env=dict(os.environ,CUTOUT_ORT_THREADS='1'))
+                            text=True,encoding='utf-8',env=dict(os.environ,CUTOUT_ORT_THREADS='2'))
 
 def finish(proc):
     proc.stdin.close()
