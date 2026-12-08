@@ -12,6 +12,8 @@
 //! PNG bytes, so a 20 MB JPEG does not become a 60 MB JSON payload.
 
 mod model_fetch;
+mod automation;
+mod automation_product;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -136,10 +138,10 @@ async fn remove_background(
         tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
         _ => return Err("remove_background expects raw image bytes".to_string()),
     };
-    image_job(move || process_image(&app.state::<AppState>(), &data)).await
+    image_job(move || process_image(&app.state::<AppState>(), &data).map(tauri::ipc::Response::new)).await
 }
 
-fn process_image(state: &AppState, data: &[u8]) -> Result<tauri::ipc::Response, String> {
+fn process_image(state: &AppState, data: &[u8]) -> Result<Vec<u8>, String> {
     let _job = state.jobs.lock().map_err(|_| "engine lock poisoned")?;
     ensure_engine(state);
     let guard = state.engine.lock().map_err(|_| "engine lock poisoned")?;
@@ -154,7 +156,7 @@ fn process_image(state: &AppState, data: &[u8]) -> Result<tauri::ipc::Response, 
     let removal = remove_background_bytes(engine, data).map_err(|e| format!("{e:#}"))?;
     let png = encode_png_rgba(removal.width as u32, removal.height as u32, &removal.rgba)
         .map_err(|e| format!("{e:#}"))?;
-    Ok(tauri::ipc::Response::new(png))
+    Ok(png)
 }
 
 /// Compose a cutout onto a background/shadow preset. The cutout travels as
@@ -316,7 +318,7 @@ fn bundle_ready(dir: &Path) -> bool {
 ///
 /// Returns the chosen directory plus the list it searched, so `health` can explain
 /// itself instead of just saying "not found".
-fn resolve_model_dir(app: &tauri::AppHandle) -> (PathBuf, Vec<PathBuf>) {
+fn resolve_model_dir(app: Option<&tauri::AppHandle>) -> (PathBuf, Vec<PathBuf>) {
     let mut searched: Vec<PathBuf> = Vec::new();
 
     if let Some(dir) = std::env::var_os("CUTOUT_MODEL_DIR") {
@@ -334,10 +336,9 @@ fn resolve_model_dir(app: &tauri::AppHandle) -> (PathBuf, Vec<PathBuf>) {
         }
     }
 
-    let local = app
-        .path()
-        .app_data_dir()
-        .unwrap_or_else(|_| PathBuf::from("."))
+    let local = app.and_then(|a| a.path().app_data_dir().ok())
+        .or_else(|| dirs::data_dir().map(|p| p.join("com.webbproffs.cutout")))
+        .unwrap_or_else(|| PathBuf::from("."))
         .join("models");
     if bundle_ready(&local) {
         return (local, searched);
@@ -359,7 +360,7 @@ fn resolve_model_dir(app: &tauri::AppHandle) -> (PathBuf, Vec<PathBuf>) {
 /// The home directory comes from the OS (Tauri's known-folder lookup) rather
 /// than `USERPROFILE`: the NSIS installer launches the app with a stripped
 /// environment, and an env-only lookup silently loses the cache there.
-fn hf_cache_dirs(app: &tauri::AppHandle) -> Vec<PathBuf> {
+fn hf_cache_dirs(app: Option<&tauri::AppHandle>) -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = Vec::new();
     if let Some(dir) = std::env::var_os("HF_HUB_CACHE") {
         roots.push(PathBuf::from(dir));
@@ -394,8 +395,8 @@ fn hf_cache_dirs(app: &tauri::AppHandle) -> Vec<PathBuf> {
     candidates
 }
 
-fn home_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
-    if let Ok(home) = app.path().home_dir() {
+fn home_dir(app: Option<&tauri::AppHandle>) -> Option<PathBuf> {
+    if let Some(home) = app.and_then(|a| a.path().home_dir().ok()).or_else(dirs::home_dir) {
         if home.is_dir() {
             return Some(home);
         }
@@ -428,13 +429,19 @@ fn home_dir(app: &tauri::AppHandle) -> Option<PathBuf> {
 /// The filename is platform dependent (`onnxruntime.dll` /
 /// `libonnxruntime.1.31.0.dylib` / `libonnxruntime.so.1.31.0`), so the candidate
 /// list comes from the engine crate instead of being spelled out here.
-fn resolve_ort_lib(app: &tauri::AppHandle) -> Option<PathBuf> {
+fn resolve_ort_lib(app: Option<&tauri::AppHandle>) -> Option<PathBuf> {
     let names = cutout_engine::pipeline::ort_lib_names();
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(path) = std::env::var_os("CUTOUT_ORT_DLL") {
         candidates.push(PathBuf::from(path));
     }
-    if let Ok(resources) = app.path().resource_dir() {
+    if let Some(resources) = app.and_then(|a|a.path().resource_dir().ok()).or_else(|| {
+        let exe=std::env::current_exe().ok()?;
+        let dir=exe.parent()?;
+        if cfg!(target_os="macos") { Some(dir.join("../Resources")) }
+        else if cfg!(target_os="linux") { Some(dir.join("../lib/cutout")) }
+        else { Some(dir.to_owned()) }
+    }) {
         for name in names.iter().copied() {
             candidates.push(resources.join("resources").join(name));
             candidates.push(resources.join(name));
@@ -450,31 +457,46 @@ fn resolve_ort_lib(app: &tauri::AppHandle) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.is_file())
 }
 
+fn new_state(app: Option<&tauri::AppHandle>) -> AppState {
+    let (model_dir, searched) = resolve_model_dir(app);
+    let ort_lib = resolve_ort_lib(app);
+    #[cfg(windows)]
+    if let Some(dll) = &ort_lib {
+        // The runtime's sibling DLLs (`onnxruntime_providers_shared.dll`)
+        // are resolved through the normal DLL search path, so put the
+        // runtime's directory on PATH before `ort` loads it. On Unix the
+        // loader ignores a PATH set after process start, so there is
+        // nothing equivalent to do here.
+        if let Some(dir) = dll.parent() {
+            let mut paths = vec![dir.to_path_buf()];
+            if let Some(existing) = std::env::var_os("PATH") {
+                paths.extend(std::env::split_paths(&existing));
+            }
+            if let Ok(joined) = std::env::join_paths(paths) {
+                std::env::set_var("PATH", joined);
+            }
+        }
+    }
+    AppState {
+        engine: Mutex::new(None),
+        init_error: Mutex::new(None),
+        model_dir,
+        searched,
+        ort_lib,
+        jobs: Mutex::new(()),
+        fetch: model_fetch::Fetch::new(),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    automation::run_if_requested();
     tauri::Builder::default()
+        .manage(automation::Api::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let (model_dir, searched) = resolve_model_dir(&app.handle());
-            let ort_lib = resolve_ort_lib(&app.handle());
-            #[cfg(windows)]
-            if let Some(dll) = &ort_lib {
-                // The runtime's sibling DLLs (`onnxruntime_providers_shared.dll`)
-                // are resolved through the normal DLL search path, so put the
-                // runtime's directory on PATH before `ort` loads it. On Unix the
-                // loader ignores a PATH set after process start, so there is
-                // nothing equivalent to do here.
-                if let Some(dir) = dll.parent() {
-                    let mut paths = vec![dir.to_path_buf()];
-                    if let Some(existing) = std::env::var_os("PATH") {
-                        paths.extend(std::env::split_paths(&existing));
-                    }
-                    if let Ok(joined) = std::env::join_paths(paths) {
-                        std::env::set_var("PATH", joined);
-                    }
-                }
-            }
+            let state = new_state(Some(app.handle()));
             // WKWebView routes Cmd+C/V/X/A through the native Edit menu; without
             // an app menu those shortcuts do nothing in text inputs. Installing
             // the default menu also gives About/Quit a home.
@@ -494,21 +516,13 @@ pub fn run() {
             }
             println!(
                 "cutout: model dir {} | onnxruntime {}",
-                model_dir.display(),
-                ort_lib
+                state.model_dir.display(),
+                state.ort_lib
                     .as_ref()
                     .map(|p| p.display().to_string())
                     .unwrap_or_else(|| "<not found>".to_string())
             );
-            app.manage(AppState {
-                engine: Mutex::new(None),
-                init_error: Mutex::new(None),
-                model_dir,
-                searched,
-                ort_lib,
-                jobs: Mutex::new(()),
-                fetch: model_fetch::Fetch::new(),
-            });
+            app.manage(state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -520,7 +534,8 @@ pub fn run() {
             save_file,
             save_into_folder,
             download_model,
-            cancel_model_download
+            cancel_model_download,
+            automation::mcp_config, automation::api_connection, automation::start_api, automation::stop_api
         ])
         .run(tauri::generate_context!())
         .expect("error while running cutout");

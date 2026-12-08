@@ -7,6 +7,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { getVersion } from '@tauri-apps/api/app'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import InfoPanel from './InfoPanel.vue'
+import AutomationDialog from './AutomationDialog.vue'
 import {
   cancelModelDownload,
   downloadModel,
@@ -720,6 +721,7 @@ const modelActive = computed(() => {
     <footer class="flex items-center justify-between border-t border-slate-200 bg-white px-4 py-1.5 text-xs text-slate-500">
       <span>{{ done }}/{{ total }} {{ total === 1 ? t.oneFile : t.files }} · {{ bgLabel }} · {{ t.format }}: {{ psd ? 'psd' : 'png' }}</span>
       <div class="flex items-center gap-3">
+        <AutomationDialog product="CutOut" :language="language" />
         <LanguagePicker v-model="language" />
         <span class="flex items-center gap-2" data-testid="model-status">
           <span

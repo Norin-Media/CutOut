@@ -1,6 +1,6 @@
 [package]
 name = "cutout"
-version = "1.3.2"
+version = "1.3.3"
 description = "Local, private, free background remover"
 authors = ["Norin Media"]
 edition = "2021"
@@ -25,3 +25,11 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 sha2 = "0.10"
 tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
+
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "base64", "transport-io"] }
+schemars = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "net", "process", "io-util", "io-std", "sync", "time", "macros"] }
+uuid = { version = "1", features = ["v4"] }
+tempfile = "3"
+dirs = "6"

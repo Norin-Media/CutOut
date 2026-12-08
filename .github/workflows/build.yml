@@ -67,7 +67,7 @@ jobs:
           lib=$(find "$RUNNER_TEMP/deb" -type f -name libonnxruntime.so.1.31.0 -print -quit)
           cmp "$lib" "$(find "$RUNNER_TEMP/rpm" -type f -name libonnxruntime.so.1.31.0 -print -quit)"
           cmp "$lib" "$(find "$RUNNER_TEMP/squashfs-root" -type f -name libonnxruntime.so.1.31.0 -print -quit)"
-          test -x "$RUNNER_TEMP/deb/usr/bin/cutout"
+          python tools/check_automation.py "$RUNNER_TEMP/deb/usr/bin/cutout"
           cargo test --locked --release -p cutout-engine --lib --test ort_locator
           CUTOUT_ORT_DLL="$lib" cargo test --locked --release -p cutout-engine --test inference
       - name: Verify Windows installers and run inference
@@ -82,6 +82,8 @@ jobs:
           $msiDir = Join-Path $env:RUNNER_TEMP 'CutOutMsi'
           $extracted = Start-Process msiexec -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$msiDir`"" -Wait -PassThru
           if ($extracted.ExitCode -ne 0) { throw "MSI extraction failed" }
+          python tools/check_automation.py "$dest/cutout.exe"
+          if ($LASTEXITCODE) { throw "Automation check failed" }
           $lib = (Get-ChildItem $dest -Recurse -Filter onnxruntime.dll).FullName
           $second = (Get-ChildItem $msiDir -Recurse -Filter onnxruntime.dll).FullName
           if ((Get-FileHash $lib).Hash -ne (Get-FileHash $second).Hash) { throw "Installer runtime mismatch" }
