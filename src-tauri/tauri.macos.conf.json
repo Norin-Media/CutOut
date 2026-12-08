@@ -5,10 +5,9 @@
       "app",
       "dmg"
     ],
-    "resources": [
-      "resources/libonnxruntime.dylib",
-      "notices/"
-    ],
+    "resources": {
+      "resources/libonnxruntime.dylib": "resources/libonnxruntime.dylib"
+    },
     "category": "GraphicsAndDesign",
     "macOS": {
       "minimumSystemVersion": "14.0",

@@ -6,9 +6,8 @@
       "rpm",
       "appimage"
     ],
-    "resources": [
-      "resources/libonnxruntime.so.1.31.0",
-      "notices/"
-    ]
+    "resources": {
+      "resources/libonnxruntime.so.1.31.0": "resources/libonnxruntime.so.1.31.0"
+    }
   }
 }

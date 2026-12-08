@@ -50,10 +50,8 @@ Use the returned `id` as `JOB_ID`. A completed job includes the saved path and f
 
 For headless HTTP, launch the installed executable with `--api --root FOLDER` and optionally `--port PORT`. Read the first stdout line for the JSON address and token. Keep stdin open for the lifetime of the server. For MCP, use `--mcp --root FOLDER`.
 
-
 ## License
 
-CutOut by Norin Media is released under the Apache License 2.0; see [LICENSE](LICENSE).
+You may use the original CutOut application code under either the [MIT License](LICENSE-MIT) or the [Apache License, Version 2.0](LICENSE-APACHE), at your choice (`MIT OR Apache-2.0`).
 
-The background-removal model and its upstream components keep their own licenses, listed with
-the app in [src-tauri/notices](src-tauri/notices).
+The background-removal model, its upstream components and ONNX Runtime retain their respective licenses. Built with DINOv3. [Model attribution and license notices](src-tauri/notices/withoutbg).

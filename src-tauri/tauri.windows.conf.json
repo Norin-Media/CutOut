@@ -5,10 +5,9 @@
       "nsis",
       "msi"
     ],
-    "resources": [
-      "resources/onnxruntime.dll",
-      "resources/onnxruntime_providers_shared.dll",
-      "notices/"
-    ]
+    "resources": {
+      "resources/onnxruntime.dll": "resources/onnxruntime.dll",
+      "resources/onnxruntime_providers_shared.dll": "resources/onnxruntime_providers_shared.dll"
+    }
   }
 }
